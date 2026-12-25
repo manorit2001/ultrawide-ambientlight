@@ -16,56 +16,12 @@ std::wstring configFilePath = L"";
 
 namespace fs = std::filesystem;
 
-bool IsWritable(const fs::path& path) {
-    // If file doesn't exist, check if the directory is writable by trying to create a dummy file
-    if (!fs::exists(path)) {
-        std::ofstream testFile(path);
-        if (testFile.is_open()) {
-            testFile.close();
-            fs::remove(path);
-            return true;
-        }
-        return false;
-    }
-
-    // If file exists, try to open it for appending
-    std::ofstream file(path, std::ios::app);
-    return file.is_open();
-}
-
 fs::path GetDataPath()
 {
-    // first try to open CONFIG_FILE_DEFAULT and see if it's writable
-    // if it's writable, set CurrentConfigFile to that
-    fs::path defaultPath = fs::current_path();
-
-    // 1. Try to use the local directory (portable mode logic)
-    if (IsWritable(defaultPath / TEST_FILE)) {
-        return defaultPath;
-    }
-
-    // if it's not writable, that means application is running from a protected location
-    // check if config.ini exists in appdata\local\ultrawide-ambientlight\
-    // if not exists, create the folder and copy default config there 
-    PWSTR szPath = NULL;
-    // FOLDERID_LocalAppData corresponds to %LOCALAPPDATA%
-    HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, NULL, &szPath);
-
-    if (SUCCEEDED(hr)) {
-        fs::path localAppData(szPath);
-        CoTaskMemFree(szPath); // Free the memory allocated by Windows
-
-        fs::path appFolder = localAppData / APP_SUBFOLDER;
-
-        // Create directory if it doesn't exist
-        if (!fs::exists(appFolder)) {
-            fs::create_directories(appFolder);
-        }
-
-        return appFolder;
-    }
-
-    return defaultPath;
+    wchar_t path[32768];
+    DWORD n = GetModuleFileNameW(nullptr, path, 32768);
+    if (!n || n >= 32768) ExitProcess(ERROR_BAD_PATHNAME);
+    return fs::path(path).parent_path();
 }
 
 fs::path GetDataFile(std::wstring fileName)
@@ -277,6 +233,12 @@ bool ReadSettings(AppSettings& settings)
     float ditherStrength = DEFAULT_DITHER_STRENGTH;
     inipp::get_value(ini.sections["Game"], "DitherStrength", ditherStrength);
 
+    blur = min(128, max(0, blur));
+    blurSamples = min(63, max(1, blurSamples));
+    mipmapLevels = min(12, max(0, mipmapLevels));
+    frameRate = min(500, max(10, frameRate));
+    ledZoneCount = min(32u, max(2u, ledZoneCount));
+    effectType = min(2, max(0, effectType));
     settings.loaded = true;
     settings.effectType = static_cast<EffectType>(effectType);
     settings.contactBlurFalloff = contactBlurFalloff;
@@ -339,7 +301,7 @@ bool ReadSettings(AppSettings& settings)
         inipp::get_value(ini.sections[name.c_str()], "Width", res_width);
         inipp::get_value(ini.sections[name.c_str()], "Height", res_height);
 
-        if (res_width == 0 || res_height == 0)
+        if (res_width <= 0 || res_height <= 0 || res_width > 16384 || res_height > 16384)
             continue;
 
         //settings.resolutions

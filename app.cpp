@@ -2,6 +2,7 @@
 
 int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPSTR lpCmdLine, _In_ int nCmdShow)
 {
+    if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32)) return 1;
     HANDLE app_mutex = CreateMutex(NULL, TRUE, L"UltrawideAmbientlightAppInstance");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {

@@ -1,7 +1,7 @@
 # CMakeList.txt : CMake project for ambientlight, include source and define
 # project specific logic here.
 #
-cmake_minimum_required (VERSION 3.10)
+cmake_minimum_required (VERSION 3.15)
 
 # Enable Hot Reload for MSVC compilers if supported.
 if (POLICY CMP0141)
@@ -12,6 +12,8 @@ endif()
 project ("ambientlight")
 
 add_compile_definitions(UNICODE _UNICODE)
+
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 # compile shaders
 find_program(FXC fxc DOC "fx shader compiler")
@@ -37,7 +39,8 @@ function(compile_shader_entry SHADER_FILE ENTRY_POINT VARIABLE_SUFFIX DEFINES)
 
     add_custom_command(
         OUTPUT ${SHADER_OUTPUT}
-        COMMAND fxc /T cs_5_0 /E ${ENTRY_POINT} ${PREPROCESSOR_ARGS} /Fh ${SHADER_OUTPUT} ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE} /Vn g_${UNIQUE_NAME}
+        COMMAND "${FXC}" /T cs_5_0 /E ${ENTRY_POINT} ${PREPROCESSOR_ARGS} /Fh ${SHADER_OUTPUT} ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE} /Vn g_${UNIQUE_NAME}
+        VERBATIM
         DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_FILE}
         COMMENT "Compiling ${SHADER_FILE} [Entry: ${ENTRY_POINT}] [Defines: ${DEFINES}] -> g_${UNIQUE_NAME}"
     )
@@ -89,19 +92,19 @@ set(SRC
 add_executable (ambientlight WIN32 ${SRC} ${GENERATED_SHADER_HEADERS})
 target_include_directories(ambientlight PRIVATE "imgui")
 
-# Additional target that's compiled with uiaccess
-add_executable (ambientlight_a WIN32 ${SRC} ${GENERATED_SHADER_HEADERS})
-target_include_directories(ambientlight_a PRIVATE "imgui")
-target_link_options(ambientlight_a PRIVATE "/MANIFESTUAC:level='asInvoker' uiAccess='true'")
-
-
-if (CMAKE_VERSION VERSION_GREATER 3.12)
-  set_property(TARGET ambientlight PROPERTY CXX_STANDARD 20)
-  set_property(TARGET ambientlight_a PROPERTY CXX_STANDARD 20)
+target_compile_features(ambientlight PRIVATE cxx_std_20)
+target_compile_definitions(ambientlight PRIVATE
+    IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
+    IMGUI_IMPL_WIN32_DISABLE_GAMEPAD
+)
+if(MSVC)
+    set_property(TARGET ambientlight PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    target_compile_options(ambientlight PRIVATE /GS /guard:cf /utf-8)
+    target_link_options(ambientlight PRIVATE
+        /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF /CETCOMPAT
+        "/MANIFESTUAC:level='asInvoker' uiAccess='false'"
+    )
 endif()
 
 install(TARGETS ambientlight DESTINATION bin)
-install(TARGETS ambientlight_a DESTINATION bin)
-# copy files from scripts folder to bin
-install(DIRECTORY scripts/ DESTINATION bin)
 install(FILES config.ini DESTINATION bin)

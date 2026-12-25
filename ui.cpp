@@ -533,7 +533,7 @@ bool RenderUI(HWND hwnd, AppSettings& settings, UINT gameWidth, UINT gameHeight,
             {
                 ImGui::SetClipboardText(log.c_str());
             }
-            ImGui::TextWrapped(log.c_str());
+            ImGui::TextWrapped("%s", log.c_str());
             ImGui::EndTabItem();
         }
 

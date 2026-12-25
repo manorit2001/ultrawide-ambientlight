@@ -36,18 +36,9 @@ Supports borderless fullscreen games and non-DRM fullscreen videos in media play
 4. Press **Esc** or click the **system tray icon** to show or hide the configuration window at any time.
 5. Leave the program running in the background when using Auto Detect mode.
 
-### Optional Install (UI Access Overlay)
+### Standard-user build
 
-`ambientlight.exe` works out of the box without setup. However, some video players or always-on-top windows block standard overlays.
-
-To work around this, you can optionally run `setup.bat` (requires Administrator privileges), which installs the `uiAccess="true"` build (`ambientlight_a.exe`):
-- Generates and trusts a local self-signed certificate (`CN=ambientlightDev`) and signs `ambientlight_a.exe`.
-- Installs `ambientlight_a.exe` and `config.ini` to `Program Files\ultrawide-ambientlight`.
-- Creates an **AmbientLight** shortcut in the Start Menu.
-
-To uninstall later, run `sign_and_install.ps1 -Uninstall` from an elevated PowerShell prompt to remove the installed directory and local certificate.
-
----
+This branch uses desktop duplication on the selected monitor. The overlay may appear behind elevated windows. Run it as a standard user. Settings are stored next to the executable, so choose a writable folder under your account. No certificate or UI Access installer is required.
 
 ## Screenshots
 
@@ -98,20 +89,21 @@ All settings can be adjusted live in the UI and are automatically saved to `conf
 ### Prerequisites
 - Windows 10/11
 - Visual Studio with C++20 support (MSVC)
-- CMake 3.10+
+- CMake 3.15+
 - Windows SDK (for `fxc` HLSL shader compiler and DirectX 11 headers/libraries)
 
 ### Build Steps
+
+Run these commands from the repository root in a Visual Studio 2022 x64 developer shell with the Windows SDK on PATH.
+
 ```powershell
-cmake -B build
+git submodule update --init
+cmake -S . -B build -A x64
 cmake --build build --config Release
+cmake --install build --config Release --prefix ./portable
 ```
 
-The build produces:
-- `ambientlight.exe` — standard executable
-- `ambientlight_a.exe` — executable linked with `uiAccess="true"` (for rendering above elevated/always-on-top windows when signed and installed)
-
----
+Run `portable/bin/ambientlight.exe`. Use a fresh install directory to avoid overwriting an existing configuration.
 
 ## Third-Party Libraries
 - [inipp](https://github.com/mcmtroffaes/inipp)
